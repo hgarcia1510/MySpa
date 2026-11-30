@@ -1,5 +1,6 @@
 import { formatearFecha, formatearMoneda } from '@myspa/compartido';
-import { IconoBasura } from './Iconos';
+import { IconoBasura, IconoHoja } from './Iconos';
+import Logotipo from './Logotipo';
 
 /**
  * RF 0905 - Maestro-Detalle: Servicio -> Tratamientos -> Productos con costos.
@@ -9,6 +10,7 @@ export default function DetalleServicio({ servicio, alQuitarTratamiento }) {
   return (
     <div className="detalleServicio">
       <div className="maestro">
+        <span className="marcaAguaMaestro" aria-hidden="true"><Logotipo tamanio={150} claro /></span>
         <small>Servicio #{servicio.idServicio} · {formatearFecha(servicio.fecha)}</small>
         <b>{servicio.nombreCliente}</b>
         <small>Atendió: {servicio.nombreEmpleado} · Sala: {servicio.nombreSala}</small>
@@ -41,7 +43,12 @@ export default function DetalleServicio({ servicio, alQuitarTratamiento }) {
           </table>
         </div>
       ))}
-      {!servicio.tratamientos.length && <p className="textoTenue">Aún no hay tratamientos en este servicio.</p>}
+      {!servicio.tratamientos.length && (
+        <div className="sinTratamientos">
+          <IconoHoja tamanio={22} />
+          <div><b>Aún no hay tratamientos en este servicio</b><small className="textoTenue">Agrégalos abajo con los productos que se usaron.</small></div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,0 +1,32 @@
+==============================================================================
+ MySPA - Reporte de pruebas automatizadas (Selenium + Chrome)
+ Inicio: 2026-11-29 23:33:17    Fin: 2026-11-29 23:33:58
+ Web: http://localhost:5173    API: http://localhost:3000/api
+==============================================================================
+[APROBADA] 01. La página pública de salas carga con el logo y las salas (1.6 s)
+            · 5 sala(s) en el catálogo
+[APROBADA] 02. Un inicio de sesión con contraseña incorrecta se rechaza (1.8 s)
+[APROBADA] 03. Registro de un cliente nuevo desde la web (3.3 s)
+            · Usuario prueba_797576 · Número de cliente SEAP1796016808281
+[APROBADA] 04. El cliente consulta las salas, sus reservaciones y su perfil (1.9 s)
+[APROBADA] 05. El cliente cierra sesión (2.3 s)
+[APROBADA] 06. El administrador inicia sesión (2.0 s)
+[APROBADA] 07. El dashboard muestra sus indicadores en todas las pestañas (1.7 s)
+            · 7 pestañas revisadas
+[APROBADA] 08. Alta, búsqueda, edición y baja de un tratamiento (6.0 s)
+            · Tratamiento Selenium 797576
+[APROBADA] 09. Nueva reservación para el cliente de prueba y su cancelación (5.6 s)
+            · Sala Brisa — MySPA Plaza Mayor · 2026-11-30 11:00
+[APROBADA] 10. Servicios: paginado de la lista y detalle de un servicio (1.5 s)
+            · Se cambió a la página 2
+            · Se abrió el detalle maestro-detalle
+[APROBADA] 11. Baja (desactivación) del cliente de prueba (2.1 s)
+[APROBADA] 12. Descarga de la bitácora del sistema en Excel y en .txt (4.7 s)
+            · pruebas/resultados/descargas/bitacora-mySpa-2026-11-30.xlsx
+            · pruebas/resultados/descargas/bitacora-mySpa-2026-11-30.txt
+[APROBADA] 13. El administrador cierra sesión (2.2 s)
+------------------------------------------------------------------------------
+ Total: 13   Aprobadas: 13   Fallidas: 0   Duración: 41.2 s
+ Sesión cerrada al terminar: Sí
+ Bitácora del sistema: api/logs/bitacora.txt (Excel descargado en pruebas/resultados/descargas)
+==============================================================================

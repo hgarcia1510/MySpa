@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const carpetaActual = path.dirname(fileURLToPath(import.meta.url));
 const rutaScriptSql = path.resolve(carpetaActual, '../../../baseDatos/mySpa.sql');
+const rutaScriptDashboard = path.resolve(carpetaActual, '../../../baseDatos/dashboard.sql');
 
 const datosConexion = () => ({
   host: process.env.BD_HOST ?? 'localhost',
@@ -20,7 +21,14 @@ const datosConexion = () => ({
 const columnasNuevas = [
   { tabla: 'producto', columna: 'fotografia', definicion: 'VARCHAR(150) AFTER precioUso' },
   { tabla: 'producto', columna: 'rutaFotografia', definicion: 'VARCHAR(255) AFTER fotografia' },
+  { tabla: 'reservacion', columna: 'canal', definicion: "ENUM('Web','Movil','Mostrador') NOT NULL DEFAULT 'Web' AFTER estatus" },
 ];
+
+/** Tablas del dashboard: el script es idempotente, se ejecuta en cada arranque. */
+async function crearTablasDashboard(conexion, nombreBaseDatos) {
+  await conexion.query(`USE \`${nombreBaseDatos}\``);
+  await conexion.query(await fs.readFile(rutaScriptDashboard, 'utf8'));
+}
 
 async function actualizarEsquema(conexion, nombreBaseDatos) {
   for (const { tabla, columna, definicion } of columnasNuevas) {
@@ -47,6 +55,7 @@ export async function inicializarBaseDatos({ reiniciar = false } = {}) {
     const [existentes] = await conexion.query('SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?', [nombreBaseDatos]);
     if (existentes.length) {
       await actualizarEsquema(conexion, nombreBaseDatos);
+      await crearTablasDashboard(conexion, nombreBaseDatos);
       console.log(`Base de datos ${nombreBaseDatos} lista`);
       return;
     }
@@ -59,6 +68,7 @@ export async function inicializarBaseDatos({ reiniciar = false } = {}) {
     await conexion.query(`USE \`${nombreBaseDatos}\``);
     try {
       await conexion.query(scriptSinBaseDatos);
+      await crearTablasDashboard(conexion, nombreBaseDatos);
     } catch (error) {
       await conexion.query(`DROP DATABASE IF EXISTS \`${nombreBaseDatos}\``);
       throw error;

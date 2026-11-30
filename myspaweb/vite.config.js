@@ -26,9 +26,48 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png}'],
-        // Los datos de la API nunca se guardan en caché: siempre vienen del servidor
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        // Cualquier ruta del navegador (/empleado/..., /cliente/...) abre la app sin conexión
+        navigateFallback: '/index.html',
+        cleanupOutdatedCaches: true,
         runtimeCaching: [
+          {
+            // Datos de la API (solo GET): primero el servidor; sin conexión, la última copia guardada.
+            // /estado y /metricas nunca se guardan (sirven para saber si hay conexión y contar visitas).
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/estado') && !url.pathname.startsWith('/api/metricas'),
+            handler: 'NetworkFirst',
+            method: 'GET',
+            options: {
+              cacheName: 'apiMySpa',
+              networkTimeoutSeconds: 5,
+              expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 30, purgeOnQuotaError: true },
+              cacheableResponse: { statuses: [200] },
+              plugins: [
+                {
+                  // Sin conexión y sin copia exacta (p. ej. otra búsqueda u otro periodo): usa la misma ruta con
+                  // cualquier filtro; si tampoco existe, responde un error claro en lugar de dejar la pantalla cargando.
+                  handlerDidError: async ({ request }) => {
+                    const cache = await caches.open('apiMySpa');
+                    const copia = await cache.match(request, { ignoreSearch: true, ignoreVary: true });
+                    return copia ?? new Response(
+                      JSON.stringify({ mensaje: 'Sin conexión: esta información todavía no está guardada en el dispositivo' }),
+                      { status: 503, headers: { 'Content-Type': 'application/json' } }
+                    );
+                  },
+                },
+              ],
+            },
+          },
+          {
+            // Fotos subidas (salas, productos, empleados)
+            urlPattern: ({ url }) => url.pathname.startsWith('/subidas/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'fotosApi',
+              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 60, purgeOnQuotaError: true },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
           {
             urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//,
             handler: 'StaleWhileRevalidate',

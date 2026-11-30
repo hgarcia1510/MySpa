@@ -40,6 +40,11 @@ autenticacionRutas.post('/iniciarSesion', async (peticion, respuesta) => {
   respuesta.json({ token: generarToken(sesion), sesion });
 });
 
+// Cierre de sesión: el token se borra en el dispositivo; aquí solo queda registrado en la bitácora
+autenticacionRutas.post('/cerrarSesion', verificarToken, (peticion, respuesta) => {
+  respuesta.json({ mensaje: 'Sesión cerrada' });
+});
+
 // RNF 0104 - registro de clientes desde la web
 autenticacionRutas.post('/registro', async (peticion, respuesta) => {
   lanzarSiHayErrores(validarCliente(peticion.body, { esAlta: true }));

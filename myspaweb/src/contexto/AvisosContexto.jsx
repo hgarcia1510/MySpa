@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useReducer, useRef } from 'react';
 import { IconoAlerta, IconoBasura, IconoCheck, IconoX } from '../componentes/Iconos';
+import Logotipo from '../componentes/Logotipo';
 import { avisosInicial, avisosReductor } from '../reductores/avisosReductor';
 
 const AvisosContexto = createContext(null);
@@ -63,6 +64,7 @@ export function ProveedorAvisos({ children }) {
       {confirmacion && (
         <div className="fondoModal" onClick={() => responder(false)}>
           <div className="modal modalChico" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <span className="marcaAguaConfirmacion" aria-hidden="true"><Logotipo tamanio={220} /></span>
             <div className={`iconoConfirmacion ${confirmacion.peligro ? 'peligro' : ''}`}>
               {confirmacion.peligro ? <IconoBasura tamanio={28} /> : <IconoAlerta tamanio={28} />}
             </div>

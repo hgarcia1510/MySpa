@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { roles } from '@myspa/compartido';
+import { formatearFechaBd, roles } from '@myspa/compartido';
 import { useSesion } from '../contexto/SesionContexto';
 import { useAvisos } from '../contexto/AvisosContexto';
 import Logotipo from './Logotipo';
-import { IconoFlechaAbajo, IconoSalir, IconoUsuario } from './Iconos';
+import { IconoCalendario, IconoFlechaAbajo, IconoHoja, IconoSalir, IconoUsuario } from './Iconos';
+import { api, guardarArchivo } from '../api';
 
 export default function Diseno({ menu, children }) {
   const { sesion } = useSesion();
@@ -32,7 +33,7 @@ export default function Diseno({ menu, children }) {
 /** Menú desplegable con el nombre de quien inició sesión y el cierre de sesión. */
 function MenuUsuario() {
   const { sesion, cerrarSesion } = useSesion();
-  const { confirmar, avisarInfo } = useAvisos();
+  const { confirmar, avisarInfo, avisarExito, avisarError } = useAvisos();
   const navegar = useNavigate();
   const [abierto, setAbierto] = useState(false);
   const contenedor = useRef(null);
@@ -57,6 +58,17 @@ function MenuUsuario() {
     cerrarSesion();
     avisarInfo('Sesión cerrada', '¡Vuelve pronto a relajarte!');
     navegar('/iniciarSesion');
+  }
+
+  // Bitácora (log) del sistema en archivo: Excel o texto
+  async function descargarBitacora(formato) {
+    setAbierto(false);
+    try {
+      guardarArchivo(await api.bitacora.descargar(formato), `bitacora-mySpa-${formatearFechaBd().slice(0, 10)}.${formato}`);
+      avisarExito('Bitácora descargada', formato === 'xlsx' ? 'Archivo de Excel con todos los eventos del sistema.' : 'Archivo de texto con todos los eventos del sistema.');
+    } catch (error) {
+      avisarError('No se pudo descargar la bitácora', error.message);
+    }
   }
 
   const iniciales = sesion.nombre?.split(' ').map((parte) => parte[0]).slice(0, 2).join('').toUpperCase();
@@ -84,6 +96,16 @@ function MenuUsuario() {
             <button className="opcionDesplegable" role="menuitem" onClick={() => { setAbierto(false); navegar('/cliente/perfil'); }}>
               <IconoUsuario tamanio={17} /> Mi perfil
             </button>
+          )}
+          {sesion.rol === roles.empleado && (
+            <>
+              <button className="opcionDesplegable" role="menuitem" onClick={() => descargarBitacora('xlsx')} data-prueba="bitacoraExcel">
+                <IconoCalendario tamanio={17} /> Bitácora (Excel)
+              </button>
+              <button className="opcionDesplegable" role="menuitem" onClick={() => descargarBitacora('txt')} data-prueba="bitacoraTxt">
+                <IconoHoja tamanio={17} /> Bitácora (.txt)
+              </button>
+            </>
           )}
           <button className="opcionDesplegable peligro" role="menuitem" onClick={salir}>
             <IconoSalir tamanio={17} /> Cerrar sesión

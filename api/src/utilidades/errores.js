@@ -18,6 +18,7 @@ export function manejarErrores(error, peticion, respuesta, siguiente) {
     return respuesta.status(409).json({ mensaje: 'No se puede eliminar: el registro está en uso' });
   }
   const codigoEstado = error.codigoEstado ?? 500;
+  respuesta.locals.mensajeError = error.message; // se guarda en la bitácora
   if (codigoEstado === 500) console.error(error);
   respuesta.status(codigoEstado).json({ mensaje: codigoEstado === 500 ? 'Error interno del servidor' : error.message });
 }

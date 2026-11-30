@@ -91,6 +91,7 @@ CREATE TABLE reservacion (
   idReservacion  INT AUTO_INCREMENT PRIMARY KEY,
   fecha          DATETIME NOT NULL,
   estatus        ENUM('Pendiente','Atendida','Cancelada') NOT NULL DEFAULT 'Pendiente',
+  canal          ENUM('Web','Movil','Mostrador') NOT NULL DEFAULT 'Web',  -- canal de venta
   idCliente      INT NOT NULL,
   idSala         INT NOT NULL,
   FOREIGN KEY (idCliente) REFERENCES cliente(idCliente),

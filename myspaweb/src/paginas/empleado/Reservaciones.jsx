@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { estatusReservacion, formatearFecha, formatearFechaBd } from '@myspa/compartido';
-import { api } from '../../api';
+import { api, urlServidor } from '../../api';
+import Logotipo from '../../componentes/Logotipo';
+import { fotoParaSala, urlFotoSpa } from '../../fotosSpa';
 import { useAvisos } from '../../contexto/AvisosContexto';
 import { reservacionesInicial, reservacionesReductor } from '../../reductores/reservacionesReductor';
 import { BotonCarga, EsqueletoTabla, EstadoVacio } from '../../componentes/Cargando';
+import VentanaFormulario from '../../componentes/VentanaFormulario';
 import { IconoAlerta, IconoBuscar, IconoCalendario, IconoEditar, IconoMas, IconoX } from '../../componentes/Iconos';
 
 // RF 07 - Gestión de reservaciones (espacio de empleados)
@@ -150,35 +153,62 @@ function FormularioReservacion({ reservacion, alCerrar, alGuardar }) {
     }
   }
 
+  const salaElegida = salas.find((sala) => String(sala.idSala) === String(datos.idSala));
+
   return (
-    <div className="fondoModal" onClick={alCerrar}>
-      <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-        <h2>{esAlta ? 'Nueva reservación' : `Editar reservación #${reservacion.idReservacion}`}</h2>
-        <label className="campo"><span>Cliente</span>
-          <select required disabled={!esAlta} value={datos.idCliente} onChange={(e) => setDatos({ ...datos, idCliente: e.target.value })}>
-            <option value="">Selecciona…</option>
-            {clientes.map((cliente) => (
-              <option key={cliente.idCliente} value={cliente.idCliente}>{cliente.nombre} {cliente.apellidoPaterno} ({cliente.numeroUnico})</option>
-            ))}
-          </select>
-        </label>
-        <div className="rejillaFormulario">
-          <label className="campo"><span>Sala</span>
-            <select required value={datos.idSala} onChange={(e) => setDatos({ ...datos, idSala: e.target.value })}>
-              <option value="">Selecciona…</option>
-              {salas.map((sala) => <option key={sala.idSala} value={sala.idSala}>{sala.nombre} — {sala.nombreSucursal}</option>)}
-            </select>
-          </label>
-          <label className="campo"><span>Fecha y hora</span>
-            <input type="datetime-local" required value={datos.fecha} onChange={(e) => setDatos({ ...datos, fecha: e.target.value })} />
-          </label>
-        </div>
-        {error && <p className="mensajeError"><IconoAlerta tamanio={16} /> {error}</p>}
-        <div className="accionesModal">
+    <VentanaFormulario
+      titulo={esAlta ? 'Nueva reservación' : `Editar reservación #${reservacion.idReservacion}`}
+      lema="Reservaciones"
+      subtitulo="Agenda un momento de calma para tu cliente."
+      foto={0}
+      consejos={['El cliente recibe un correo con los datos de su reservación', 'La fecha debe ser posterior a hoy', 'Solo las reservaciones pendientes se pueden editar']}
+      etiqueta="formulario-reservacion"
+      alCerrar={alCerrar}
+      alEnviar={guardar}
+      acciones={(
+        <>
           <button type="button" className="botonSecundario" onClick={alCerrar}>Cerrar</button>
           <BotonCarga type="submit" cargando={guardando}>Guardar</BotonCarga>
+        </>
+      )}
+    >
+      <label className="campo" htmlFor="idCliente"><span>Cliente *</span>
+        <select id="idCliente" required disabled={!esAlta} value={datos.idCliente} onChange={(e) => setDatos({ ...datos, idCliente: e.target.value })}>
+          <option value="">Selecciona…</option>
+          {clientes.map((cliente) => (
+            <option key={cliente.idCliente} value={cliente.idCliente}>{cliente.nombre} {cliente.apellidoPaterno} ({cliente.numeroUnico})</option>
+          ))}
+        </select>
+      </label>
+      <div className="rejillaFormulario">
+        <label className="campo" htmlFor="idSala"><span>Sala *</span>
+          <select id="idSala" required value={datos.idSala} onChange={(e) => setDatos({ ...datos, idSala: e.target.value })}>
+            <option value="">Selecciona…</option>
+            {salas.map((sala) => <option key={sala.idSala} value={sala.idSala}>{sala.nombre} — {sala.nombreSucursal}</option>)}
+          </select>
+        </label>
+        <label className="campo" htmlFor="fecha"><span>Fecha y hora *</span>
+          <input id="fecha" type="datetime-local" required value={datos.fecha} onChange={(e) => setDatos({ ...datos, fecha: e.target.value })} />
+        </label>
+      </div>
+      {salaElegida ? (
+        <div className="vistaSala" key={salaElegida.idSala}>
+          <img src={salaElegida.rutaFotografia ? `${urlServidor}${salaElegida.rutaFotografia}` : urlFotoSpa(fotoParaSala(salaElegida.idSala), 800, 420)} alt={salaElegida.nombre} />
+          <div>
+            <span className="lemaVentana">{salaElegida.nombreSucursal}</span>
+            <b>{salaElegida.nombre}</b>
+            {salaElegida.descripcion && <small>{salaElegida.descripcion}</small>}
+            {datos.fecha && <small className="conIcono"><IconoCalendario tamanio={14} /> {formatearFecha(datos.fecha.replace('T', ' '))}</small>}
+          </div>
         </div>
-      </form>
-    </div>
+      ) : (
+        <div className="vistaSalaVacia">
+          <Logotipo tamanio={64} />
+          <b>Elige la sala, la fecha y la hora</b>
+          <small className="textoTenue">Aquí verás la sala elegida antes de guardar.</small>
+        </div>
+      )}
+      {error && <p className="mensajeError"><IconoAlerta tamanio={16} /> {error}</p>}
+    </VentanaFormulario>
   );
 }

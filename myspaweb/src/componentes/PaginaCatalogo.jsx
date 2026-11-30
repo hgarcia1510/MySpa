@@ -5,6 +5,7 @@ import { useAvisos } from '../contexto/AvisosContexto';
 import { catalogoInicial, catalogoReductor } from '../reductores/catalogoReductor';
 import CampoFormulario from './CampoFormulario';
 import AsignarHorarios from './AsignarHorarios';
+import VentanaFormulario from './VentanaFormulario';
 import { BotonCarga, EsqueletoTabla, EstadoVacio } from './Cargando';
 import { IconoAlerta, IconoBasura, IconoBuscar, IconoEditar, IconoFrasco, IconoMas, IconoReloj } from './Iconos';
 import { fotoParaProducto, urlFotoSpa } from '../fotosSpa';
@@ -27,6 +28,15 @@ const subtitulos = {
   productos: 'Productos que se usan en los tratamientos y su precio de uso.',
   salas: 'Salas de cada sucursal, sus fotos y horarios.',
   tratamientos: 'Tratamientos que ofrece el spa.',
+};
+
+/** Panel de marca de la ventana de alta/edición de cada catálogo. */
+const ventanas = {
+  empleados: { foto: 8, lema: 'Nuestro equipo', subtitulo: 'Las manos expertas detrás de cada experiencia.', consejos: ['El número de empleado se genera solo a partir del RFC', 'Con su usuario y contraseña entra al sistema', 'Agrega una fotografía para identificarlo'] },
+  clientes: { foto: 5, lema: 'Clientes', subtitulo: 'Cada cliente merece una experiencia única.', consejos: ['El número único se genera automáticamente', 'Con su usuario podrá reservar desde la web o la app', 'El correo se usa para avisarle de sus reservaciones'] },
+  productos: { foto: 4, lema: 'Productos', subtitulo: 'Lo que consiente la piel en cada tratamiento.', consejos: ['El precio de uso se suma al costo de cada tratamiento', 'Si no subes foto se usa una imagen de respaldo'] },
+  salas: { foto: 3, lema: 'Salas', subtitulo: 'Espacios diseñados para desconectarse.', consejos: ['La fotografía se muestra en el catálogo de salas', 'Asigna sus horarios con el botón "Horarios"'] },
+  tratamientos: { foto: 7, lema: 'Tratamientos', subtitulo: 'Rituales de bienestar a la medida de cada cliente.', consejos: ['Los productos se eligen al agregarlo a un servicio', 'Una buena descripción ayuda a elegir'] },
 };
 
 const singulares = { empleados: 'empleado', clientes: 'cliente', productos: 'producto', salas: 'sala', tratamientos: 'tratamiento' };
@@ -191,37 +201,43 @@ export default function PaginaCatalogo({ clave }) {
       {salaHorarios && <AsignarHorarios sala={salaHorarios} alCerrar={() => despachar({ tipo: 'cerrarHorarios' })} />}
 
       {registroEditado && (
-        <div className="fondoModal" onClick={() => despachar({ tipo: 'cerrarFormulario' })}>
-          <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
-            <h2>{esAlta ? `Nuevo ${nombreSingular}` : `Editar ${nombreSingular}`}</h2>
-            <div className="rejillaFormulario">
-              {camposVisibles.map((campo) => (
-                <CampoFormulario
-                  key={campo.nombre}
-                  campo={campo}
-                  esAlta={esAlta}
-                  urlActual={campo.tipo === 'imagen' ? urlImagen(registroEditado) : undefined}
-                  valor={registroEditado[campo.nombre]}
-                  alCambiar={(valor) => despachar({ tipo: 'cambiarCampo', nombre: campo.nombre, valor })}
-                />
-              ))}
-              {catalogo.conEstatus && !esAlta && (
-                <label className="campo">
-                  <span>Estatus</span>
-                  <select value={registroEditado.estatus} onChange={(e) => despachar({ tipo: 'cambiarCampo', nombre: 'estatus', valor: e.target.value })}>
-                    <option>Activo</option>
-                    <option>Inactivo</option>
-                  </select>
-                </label>
-              )}
-            </div>
-            {error && <p className="mensajeError"><IconoAlerta tamanio={16} /> {error}</p>}
-            <div className="accionesModal">
+        <VentanaFormulario
+          titulo={esAlta ? `Nuevo ${nombreSingular}` : `Editar ${nombreSingular}`}
+          {...ventanas[clave]}
+          consejos={[...(ventanas[clave]?.consejos ?? []), 'Los campos con * son obligatorios']}
+          etiqueta={`formulario-${clave}`}
+          alCerrar={() => despachar({ tipo: 'cerrarFormulario' })}
+          alEnviar={guardar}
+          acciones={(
+            <>
               <button type="button" className="botonSecundario" onClick={() => despachar({ tipo: 'cerrarFormulario' })}>Cancelar</button>
               <BotonCarga type="submit" cargando={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</BotonCarga>
-            </div>
-          </form>
-        </div>
+            </>
+          )}
+        >
+          <div className="rejillaFormulario">
+            {camposVisibles.map((campo) => (
+              <CampoFormulario
+                key={campo.nombre}
+                campo={campo}
+                esAlta={esAlta}
+                urlActual={campo.tipo === 'imagen' ? urlImagen(registroEditado) : undefined}
+                valor={registroEditado[campo.nombre]}
+                alCambiar={(valor) => despachar({ tipo: 'cambiarCampo', nombre: campo.nombre, valor })}
+              />
+            ))}
+            {catalogo.conEstatus && !esAlta && (
+              <label className="campo">
+                <span>Estatus</span>
+                <select id="estatus" value={registroEditado.estatus} onChange={(e) => despachar({ tipo: 'cambiarCampo', nombre: 'estatus', valor: e.target.value })}>
+                  <option>Activo</option>
+                  <option>Inactivo</option>
+                </select>
+              </label>
+            )}
+          </div>
+          {error && <p className="mensajeError"><IconoAlerta tamanio={16} /> {error}</p>}
+        </VentanaFormulario>
       )}
     </section>
   );

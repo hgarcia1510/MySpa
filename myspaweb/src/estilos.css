@@ -179,7 +179,7 @@ textarea { min-height: 90px; resize: vertical; }
 .opcionDesplegable.peligro, .opcionDesplegable.peligro svg { color: var(--colorPeligro); }
 .opcionDesplegable.peligro:hover { background: var(--colorPeligroSuave); color: var(--colorPeligro); }
 
-.contenido { padding: 2.4rem 2rem 4rem; max-width: 1240px; margin: 0 auto; animation: aparecer .45s var(--transicion) both; }
+.contenido { padding: 2.4rem 2rem 4rem; max-width: 1240px; margin: 0 auto; animation: aparecer .45s var(--transicion) backwards; /* backwards: al terminar no deja transform, así las ventanas (position: fixed) se centran en la pantalla */ }
 
 .barraTitulo { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 /* Título + estatus en tarjetas: el estatus siempre queda fijo arriba a la derecha */

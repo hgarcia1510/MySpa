@@ -13,13 +13,18 @@ const seleccion = `
   SELECT r.*, c.numeroUnico, c.correo,
          CONCAT_WS(' ', p.nombre, p.apellidoPaterno, p.apellidoMaterno) AS nombreCliente,
          s.nombre AS nombreSala, su.nombre AS nombreSucursal,
-         sv.idServicio, sv.costo AS costoServicio
+         sv.idServicio, sv.costo AS costoServicio, re.calificacion
   FROM reservacion r
   JOIN cliente c   ON c.idCliente = r.idCliente
   JOIN persona p   ON p.idPersona = c.idPersona
   JOIN sala s      ON s.idSala = r.idSala
   JOIN sucursal su ON su.idSucursal = s.idSucursal
-  LEFT JOIN servicio sv ON sv.idReservacion = r.idReservacion`;
+  LEFT JOIN servicio sv ON sv.idReservacion = r.idReservacion
+  LEFT JOIN resena re   ON re.idServicio = sv.idServicio`;
+
+/** Canal de venta: el empleado reserva en mostrador; el cliente desde la web o la app (encabezado X-Plataforma). */
+const obtenerCanal = (peticion) =>
+  peticion.sesion.rol === roles.empleado ? 'Mostrador' : peticion.get('X-Plataforma') === 'Movil' ? 'Movil' : 'Web';
 
 const columnasBusqueda = ['r.idReservacion', 'r.fecha', 'r.estatus', 'c.numeroUnico', 'p.nombre', 'p.apellidoPaterno', 'p.apellidoMaterno', 's.nombre', 'su.nombre'];
 
@@ -82,6 +87,7 @@ reservacionesRutas.post('/', async (peticion, respuesta) => {
     idSala: peticion.body.idSala,
     idCliente: esCliente ? peticion.sesion.idCliente : peticion.body.idCliente,
     estatus: estatusReservacion.pendiente,
+    canal: obtenerCanal(peticion),
   };
   lanzarSiHayErrores(validarCamposRequeridos(datos, ['fecha', 'idSala', 'idCliente']));
   if (new Date(datos.fecha) < new Date()) throw new ErrorNegocio('La fecha de la reservación ya pasó');
@@ -112,4 +118,20 @@ reservacionesRutas.patch('/:id/cancelar', async (peticion, respuesta) => {
   const reservacionCancelada = { ...reservacion, estatus: estatusReservacion.cancelada };
   await enviarCorreoReservacion(reservacionCancelada, tiposOperacionReservacion.cancelacion);
   respuesta.json(reservacionCancelada);
+});
+// Dashboard / Feedback - el cliente califica su servicio atendido (reseña + encuesta de satisfacción)
+reservacionesRutas.post('/:id/resena', permitirRoles(roles.cliente), async (peticion, respuesta) => {
+  const reservacion = await obtenerReservacion(peticion.params.id);
+  validarPropietario(peticion, reservacion);
+  if (!reservacion.idServicio) throw new ErrorNegocio('Solo puedes calificar reservaciones ya atendidas');
+  if (reservacion.calificacion) throw new ErrorNegocio('Ya calificaste este servicio');
+
+  const calificacion = Number(peticion.body.calificacion);
+  const recomendaria = Number(peticion.body.recomendaria);
+  if (!Number.isInteger(calificacion) || calificacion < 1 || calificacion > 5) throw new ErrorNegocio('La calificación debe ser de 1 a 5 estrellas');
+  if (!Number.isInteger(recomendaria) || recomendaria < 0 || recomendaria > 10) throw new ErrorNegocio('Indica del 0 al 10 qué tanto nos recomendarías');
+  const comentario = String(peticion.body.comentario ?? '').trim().slice(0, 500) || null;
+
+  await conexionBd.query('INSERT INTO resena SET ?', [{ calificacion, recomendaria, comentario, idServicio: reservacion.idServicio }]);
+  respuesta.status(201).json(await obtenerReservacion(reservacion.idReservacion));
 });

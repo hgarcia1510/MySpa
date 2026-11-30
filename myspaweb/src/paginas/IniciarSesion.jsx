@@ -71,10 +71,10 @@ export default function IniciarSesion() {
           <h1>Bienvenido de nuevo</h1>
           <p className="subtituloAcceso">Ingresa a tu cuenta para continuar</p>
           <label className="campo"><span>Usuario</span>
-            <input value={nombreUsuario} onChange={(e) => setNombreUsuario(e.target.value)} placeholder="Tu nombre de usuario" autoComplete="username" required autoFocus />
+            <input id="nombreUsuario" name="nombreUsuario" value={nombreUsuario} onChange={(e) => setNombreUsuario(e.target.value)} placeholder="Tu nombre de usuario" autoComplete="username" required autoFocus />
           </label>
           <label className="campo"><span>Contraseña</span>
-            <input type="password" value={contrasenia} onChange={(e) => setContrasenia(e.target.value)} placeholder="••••••••" autoComplete="current-password" required />
+            <input id="contrasenia" name="contrasenia" type="password" value={contrasenia} onChange={(e) => setContrasenia(e.target.value)} placeholder="••••••••" autoComplete="current-password" required />
           </label>
           {error && <p className="mensajeError"><IconoAlerta tamanio={16} /> {error}</p>}
           <BotonCarga type="submit" className="botonBloque" cargando={cargando}>{cargando ? 'Entrando…' : 'Entrar'}</BotonCarga>

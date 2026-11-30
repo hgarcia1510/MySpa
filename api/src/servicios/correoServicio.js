@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { formatearFecha } from '@myspa/compartido';
+import { registrarEvento } from '../utilidades/bitacora.js';
 
 const hayCorreoConfigurado = () => Boolean(process.env.CORREO_USUARIO && process.env.CORREO_CONTRASENIA);
 
@@ -30,8 +31,11 @@ export async function enviarCorreoReservacion(reservacion, tipoOperacion) {
       </ul>
     </div>`;
 
-  if (!hayCorreoConfigurado()) {
+  // Dominios reservados (.test, example.com): nunca se entregan, así que no se envían (los usan las pruebas automatizadas)
+  const dominioDePrueba = /@(?:[^@]+.)?(?:test|example.(?:com|org|net))$/i.test(reservacion.correo ?? '');
+  if (!hayCorreoConfigurado() || dominioDePrueba) {
     console.log(`[correo simulado] Para: ${reservacion.correo} | ${asunto}`);
+    registrarEvento({ accion: 'Correo simulado (no enviado)', detalle: `${asunto} · Para: ${reservacion.correo} · Folio ${reservacion.idReservacion}` });
     return;
   }
   try {
@@ -41,8 +45,10 @@ export async function enviarCorreoReservacion(reservacion, tipoOperacion) {
       subject: asunto,
       html,
     });
+    registrarEvento({ accion: 'Correo enviado', detalle: `${asunto} · Para: ${reservacion.correo} · Folio ${reservacion.idReservacion}` });
   } catch (error) {
     // Un fallo de correo no debe deshacer la reservación
     console.error('No se pudo enviar el correo:', error.message);
+    registrarEvento({ nivel: 'ERROR', accion: 'Error al enviar correo', detalle: `${asunto} · Para: ${reservacion.correo} · ${error.message}` });
   }
 }

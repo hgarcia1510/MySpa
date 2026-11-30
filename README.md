@@ -94,9 +94,25 @@ npm run preview
 
 Abre **http://localhost:4173** y usa el botón **Instalar** de la barra de direcciones de Chrome o Edge.
 
-- Sin internet la app abre y avisa; los datos siempre vienen de la API (no se guardan en caché).
+- **Funciona sin conexión**: si no hay internet o la API está apagada, la app abre todas las pantallas con la última información guardada y muestra un aviso arriba. Al estar en línea, la app guarda por adelantado los datos de todas las pantallas del usuario (no hace falta abrirlas antes). Los cambios (altas, reservaciones, etc.) solo se guardan con conexión. Al cerrar sesión se borran los datos guardados.
 - Para instalarla en un celular la página y la API deben publicarse con **HTTPS**.
 - Los reducers (`useReducer`) están en `myspaweb/src/reductores/`.
+
+---
+
+### Dashboard del administrador
+
+Entra como empleado (`admin` / `admin123`) → menú **Dashboard**. Tiene pestañas de Resumen (KPIs, objetivos e hitos), Ventas y engagement, Clientes (demografía, retención, cohortes, comportamiento), Marketing (gasto, ROI, tráfico), Feedback (reseñas y encuesta NPS), Competencia, y Tendencias / DAFO.
+
+- Los gastos de publicidad, competidores, DAFO y metas se capturan desde el mismo dashboard.
+- Los clientes califican sus servicios atendidos en **Mis reservaciones → Calificar**.
+- Las visitas, el tiempo de permanencia y las instalaciones se registran solos desde la web y la app.
+- Para ver el dashboard con datos de ejemplo (12 meses):
+  ```bash
+  cd api
+  npm run datosDemo              # agrega datos demo (clientes demo_1… / demo123)
+  npm run datosDemo -- --borrar  # quita solo los datos demo
+  ```
 
 ---
 
@@ -150,6 +166,48 @@ New-NetFirewallRule -DisplayName "MySpa Expo y API" -Direction Inbound -Protocol
 
 En la terminal de Expo: **`r`** recarga la app, **`Ctrl+C`** la detiene.
 
+### d) Como app normal, sin Expo Go (APK instalable)
+
+La app se compila en tu PC y se instala como cualquier otra (ícono de MySPA, sin Expo Go y sin `npx expo start`).
+
+Requisitos (una sola vez):
+1. **Android Studio** instalado (trae el SDK y Java).
+2. **Rutas largas en Windows** (sin esto falla con `Filename longer than 260 characters`). En PowerShell **como administrador** y luego **reinicia la PC**:
+   ```powershell
+   New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name "LongPathsEnabled" -Value 1 -PropertyType DWORD -Force
+   ```
+3. **CMake 3.31.6**: Android Studio → Settings → Languages & Frameworks → Android SDK → pestaña **SDK Tools** → marca *Show Package Details* → en **CMake** marca **3.31.6** → Apply.
+4. Crea (o edita) el archivo `%USERPROFILE%\.gradle\gradle.properties` con la línea:
+   ```
+   android.cmakeVersion=3.31.6
+   ```
+
+En cada terminal nueva de PowerShell donde vayas a compilar:
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+```
+
+Compilar el APK (pon la IP de tu PC en la red Wi‑Fi; la ves con `ipconfig`):
+```powershell
+cd myspamovil
+npx expo prebuild --platform android      # crea la carpeta android/ (solo la primera vez o si cambias app.json)
+cd android
+$env:EXPO_PUBLIC_URL_API = "http://192.168.100.15:3000"
+.\gradlew.bat assembleRelease
+```
+El APK queda en `myspamovil/android/app/build/outputs/apk/release/app-release.apk`.
+
+Instalarlo:
+- Con el celular conectado por USB (depuración USB activada): `adb install -r app\build\outputs\apk\release\app-release.apk`
+- O copia el `.apk` al celular y ábrelo (acepta "instalar apps de origen desconocido").
+
+Notas:
+- La **API** debe estar encendida en la PC y el celular en la **misma red Wi‑Fi** (y el puerto 3000 permitido en el firewall, ver arriba).
+- Si cambia la IP de tu PC no hace falta recompilar: en la pantalla **"No hay conexión con el servidor"** escribe la nueva IP y toca **Guardar dirección y reintentar** (se guarda en el celular). Por cable USB también sirve `adb reverse tcp:3000 tcp:3000` y escribir `localhost`.
+- **Mapa de la sucursal**: en la app instalada Google exige una clave de Google Maps. Sin clave se muestra un botón **"Ver en Google Maps"**. Si tienes clave, compila con `$env:GOOGLE_MAPS_API_KEY = "tu_clave"` y vuelve a correr `npx expo prebuild --platform android --clean`.
+- Alternativa en la nube (sin Android Studio): `npx eas-cli@latest build -p android --profile preview` (requiere cuenta de Expo).
+
 ---
 
 ## Usuarios y roles
@@ -162,6 +220,39 @@ Solo hay dos roles: **Empleado** y **Cliente**.
 
 - **Empleado** (web y móvil): reservaciones, servicios, sucursales, horarios, clientes, productos, salas.
 - **Cliente**: se registra en la web; en la app ve sus reservaciones, salas y sucursales.
+
+---
+
+## Bitácora (log) del sistema
+
+Todo lo que pasa en el sistema queda en el archivo **`api/logs/bitacora.txt`** (una línea por evento): inicios y cierres de sesión (también los fallidos), cada pantalla que se abre en la web, consultas, altas, cambios, bajas, cancelaciones, calificaciones, correos, errores, arranque/apagado del servidor y las pruebas automatizadas.
+
+Columnas: `Fecha | Nivel | Origen | Plataforma | Usuario | Rol | Acción | Detalle | Método | Ruta | Estado | Duración (ms) | IP`
+- **Origen** distingue a una persona (`Usuario`), las pruebas (`Prueba automatizada`) y el servidor (`Sistema`).
+- **En Excel**: menú del administrador (arriba a la derecha) → **Bitácora (Excel)** o **Bitácora (.txt)**. También desde la terminal:
+  ```bash
+  cd api
+  npm run exportarBitacora   # crea api/logs/bitacora.xlsx (hojas "Bitácora" y "Resumen")
+  ```
+
+---
+
+## Pruebas automatizadas (Selenium)
+
+Abren Chrome y usan la web como una persona: página pública, login fallido, registro de un cliente nuevo, navegación del cliente, login del administrador, dashboard (todas las pestañas), alta/edición/baja de un tratamiento, reservación nueva y su cancelación, paginado y detalle de Servicios, baja del cliente de prueba y descarga de la bitácora. **Al terminar siempre cierran la sesión** (aunque alguna prueba falle).
+
+Requisitos: Google Chrome instalado, y la **API** y la **web** encendidas (`npm run dev` en `api` y en `myspaweb`).
+
+```bash
+cd pruebas
+npm install
+npm test
+```
+
+- Para no ver el navegador: `set HEADLESS=1 && npm test` (PowerShell: `$env:HEADLESS=1; npm test`).
+- Resultados en `pruebas/resultados/`: `ultimo-reporte.txt` (un reporte por ejecución), `capturas/` (pantalla de cada prueba fallida) y `descargas/` (la bitácora en Excel y .txt que bajó la prueba).
+- Todo lo que hacen las pruebas también queda en `api/logs/bitacora.txt` con origen **Prueba automatizada**.
+- Los clientes y tratamientos de prueba quedan **inactivos** al final; los correos van a un dominio `.test`, así que no se envían.
 
 ---
 

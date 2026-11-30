@@ -1,0 +1,13 @@
+{
+  "name": "pruebas-myspa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pruebas automatizadas de MySPA con Selenium (Chrome)",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 --test-reporter=spec src/mySpa.prueba.js"
+  },
+  "dependencies": {
+    "selenium-webdriver": "^4.27.0"
+  }
+}

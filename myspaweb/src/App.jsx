@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { roles } from '@myspa/compartido';
 import { useSesion } from './contexto/SesionContexto';
 import RutaProtegida from './componentes/RutaProtegida';
@@ -10,12 +10,15 @@ import Registro from './paginas/Registro';
 import CatalogoSalas from './paginas/CatalogoSalas';
 import Reservaciones from './paginas/empleado/Reservaciones';
 import Servicios from './paginas/empleado/Servicios';
+import Tablero from './paginas/empleado/Tablero';
 import MisReservaciones from './paginas/cliente/MisReservaciones';
 import MiPerfil from './paginas/cliente/MiPerfil';
 import { PantallaCarga } from './componentes/Cargando';
+import { precargarDatos, verificarServidor } from './sinConexion';
 import { api } from './api';
 
 const menuEmpleado = [
+  { ruta: '/empleado/dashboard', texto: 'Dashboard' },
   { ruta: '/empleado/reservaciones', texto: 'Reservaciones' },
   { ruta: '/empleado/servicios', texto: 'Servicios' },
   { ruta: '/empleado/clientes', texto: 'Clientes' },
@@ -24,6 +27,12 @@ const menuEmpleado = [
   { ruta: '/empleado/tratamientos', texto: 'Tratamientos' },
   { ruta: '/empleado/productos', texto: 'Productos' },
 ];
+
+/** Nombre legible de cada pantalla para la bitácora. */
+const nombresPantalla = {
+  '/': 'Inicio', '/salas': 'Catálogo público de salas', '/iniciarSesion': 'Inicio de sesión', '/registro': 'Registro de cliente',
+  '/cliente/salas': 'Salas (cliente)', '/cliente/reservaciones': 'Mis reservaciones', '/cliente/perfil': 'Mi perfil',
+};
 
 const menuCliente = [
   { ruta: '/cliente/salas', texto: 'Salas' },
@@ -34,33 +43,73 @@ const menuCliente = [
 export default function App() {
   const { sesion } = useSesion();
   const inicio = sesion?.rol === roles.empleado ? '/empleado/reservaciones' : sesion ? '/cliente/salas' : '/salas';
-  const [estadoServidor, setEstadoServidor] = useState('verificando'); // verificando | listo | sinConexion
-  const [intento, setIntento] = useState(0);
+  const [estadoServidor, setEstadoServidor] = useState('verificando'); // verificando | enLinea | sinConexion
+  const [comprobando, setComprobando] = useState(false);
 
-  // Pantalla de carga inicial: verifica que la API responda (mínimo 900 ms para que se aprecie la animación)
+  // Pantalla de carga inicial: verifica que la API responda (mínimo 900 ms para que se aprecie la animación).
+  // Si no responde, la app abre igual en modo sin conexión con los datos guardados (PWA).
   useEffect(() => {
     const espera = new Promise((resolver) => setTimeout(resolver, 900));
-    Promise.all([api.peticion('/estado'), espera])
-      .then(() => setEstadoServidor('listo'))
+    Promise.all([verificarServidor(), espera])
+      .then(() => setEstadoServidor('enLinea'))
       .catch(() => espera.then(() => setEstadoServidor('sinConexion')));
-  }, [intento]);
+  }, []);
 
-  // Sin conexión: se puede reintentar a mano, y se reintenta solo cuando regresa el internet
-  const reintentar = () => { setEstadoServidor('verificando'); setIntento((actual) => actual + 1); };
+  const comprobarConexion = useCallback(() => {
+    setComprobando(true);
+    return verificarServidor()
+      .then(() => setEstadoServidor('enLinea'))
+      .catch(() => setEstadoServidor('sinConexion'))
+      .finally(() => setComprobando(false));
+  }, []);
+
+  // Sin conexión: se vuelve a intentar cada 15 s y en cuanto el navegador avisa que regresó el internet
   useEffect(() => {
-    if (estadoServidor !== 'sinConexion') return;
-    window.addEventListener('online', reintentar);
-    return () => window.removeEventListener('online', reintentar);
-  }, [estadoServidor]);
+    const alPerderConexion = () => setEstadoServidor('sinConexion');
+    window.addEventListener('online', comprobarConexion);
+    window.addEventListener('offline', alPerderConexion);
+    const temporizador = estadoServidor === 'sinConexion' ? setInterval(comprobarConexion, 15000) : null;
+    return () => {
+      window.removeEventListener('online', comprobarConexion);
+      window.removeEventListener('offline', alPerderConexion);
+      clearInterval(temporizador);
+    };
+  }, [estadoServidor, comprobarConexion]);
+
+  // En línea: guarda por adelantado los datos de todas las pantallas para poder usarlas sin conexión
+  useEffect(() => {
+    if (estadoServidor !== 'enLinea') return;
+    const temporizador = setTimeout(() => precargarDatos(sesion), 1500);
+    return () => clearTimeout(temporizador);
+  }, [estadoServidor, sesion]);
+
+  // Bitácora: cada pantalla que se abre en la web
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (estadoServidor !== 'enLinea') return;
+    const nombre = nombresPantalla[pathname] ?? menuEmpleado.find((opcion) => opcion.ruta === pathname)?.texto ?? pathname;
+    api.bitacora.registrar({ accion: 'Navegación', detalle: `Abrió la pantalla ${nombre} (${pathname})` }).catch(() => {});
+  }, [pathname, estadoServidor]);
 
   if (estadoServidor === 'verificando') return <PantallaCarga />;
-  if (estadoServidor === 'sinConexion') {
-    const texto = navigator.onLine
-      ? 'No hay conexión con el servidor. Revisa que la API esté encendida (npm run dev en la carpeta api).'
-      : 'No tienes internet. En cuanto vuelva la conexión, MySPA se abrirá solo.';
-    return <PantallaCarga texto={texto}><button onClick={reintentar}>Reintentar</button></PantallaCarga>;
-  }
 
+  return (
+    <>
+      {estadoServidor === 'sinConexion' && (
+        <div className="avisoSinConexion" role="status">
+          <span>
+            {navigator.onLine ? 'No hay conexión con el servidor.' : 'Estás sin internet.'} Estás viendo la última información guardada;
+            los cambios se podrán guardar al volver la conexión.
+          </span>
+          <button className="botonChico" onClick={comprobarConexion} disabled={comprobando}>{comprobando ? 'Comprobando…' : 'Reintentar'}</button>
+        </div>
+      )}
+      <Rutas inicio={inicio} />
+    </>
+  );
+}
+
+function Rutas({ inicio }) {
   return (
     <Routes>
       <Route path="/" element={<Navigate to={inicio} replace />} />
@@ -70,6 +119,7 @@ export default function App() {
 
       {/* RNF 0103 - Espacio de empleados */}
       <Route element={<RutaProtegida rol={roles.empleado}><Diseno menu={menuEmpleado} /></RutaProtegida>}>
+        <Route path="/empleado/dashboard" element={<Tablero />} />
         <Route path="/empleado/reservaciones" element={<Reservaciones />} />
         <Route path="/empleado/servicios" element={<Servicios />} />
         {['clientes', 'empleados', 'salas', 'tratamientos', 'productos'].map((clave) => (
